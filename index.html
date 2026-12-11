@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c99ed" />
+    <title>Hawkeye Hunt</title>
+    <link rel="icon" href="./icon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main id="game" data-mode="menu">
+      <canvas id="world" aria-label="Hawkeye Hunt game field"></canvas>
+      <div id="effects" aria-hidden="true"></div>
+      <header>
+        <div class="plate best">
+          <svg class="cup" viewBox="0 0 18 18" aria-hidden="true">
+            <path
+              fill="#f58117"
+              d="M4 2h10v1h4v5h-1v1h-1v1h-3v1h-2v3h3v3H4v-3h3v-3H5v-1H2V9H1V8H0V3h4z"
+            />
+            <path
+              fill="#ffda30"
+              fill-rule="evenodd"
+              d="M4 1h10v1h4v5h-1v1h-1v1h-4v1h-2v3h3v1h1v1H4v-1h1v-1h3v-3H6V9H2V8H1V7H0V2h4zM2 4v3h2V4zm12 0v3h2V4z"
+            />
+            <path fill="#fffab5" d="M4 1h10v1H4zm2 2h2v4H6zm0 10h4v1H6z" />
+          </svg>
+          <span>BEST</span><b id="best">000000</b>
+        </div>
+        <div class="plate score" hidden><span id="round">R1</span><b id="points">000000</b></div>
+        <div class="plate timer" hidden>
+          <svg viewBox="0 0 16 16">
+            <path
+              d="M5 0h6v2H9v1h3v1h2v2h1v7h-2v2h-2v1H5v-1H3v-2H1V6h1V4h2V3h3V2H5zM5 5v1H4v1H3v5h2v2h6v-2h2V7h-1V6h-1V5zM7 6h2v3h2v2H7z"
+              fill-rule="evenodd"
+            /></svg
+          ><span id="time">20</span>
+        </div>
+        <nav>
+          <button id="sound" class="plate icon" aria-label="Mute sound" title="Mute sound">
+            <svg viewBox="0 0 20 20">
+              <path d="M1 7h4V5h2V3h2V2h1v16H9v-1H7v-2H5v-2H1z" />
+              <path
+                id="waves"
+                d="M12 6h2v2h1v4h-1v2h-2v-2h1V8h-1zM15 3h2v2h1v2h1v6h-1v2h-1v2h-2v-2h1v-2h1V7h-1V5h-1z"
+              />
+              <path id="mute" d="M12 6l7 8m0-8-7 8" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+          </button>
+          <button id="full" class="plate icon" aria-label="Full screen" title="Full screen">
+            <svg viewBox="0 0 20 20">
+              <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                d="M2.5 8V2.5H8m4 0h5.5V8m0 4v5.5H12m-4 0H2.5V12"
+              />
+            </svg>
+          </button>
+          <button id="pause" class="plate icon" aria-label="Pause game" title="Pause game" hidden>
+            <svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zm8 0h4v14h-4z" /></svg>
+          </button>
+        </nav>
+      </header>
+      <section id="menu">
+        <h1><canvas id="logo" aria-label="Hawkeye Hunt">Hawkeye Hunt</canvas></h1>
+        <div class="actions">
+          <button class="primary" id="start">
+            <svg viewBox="0 0 12 14">
+              <path d="M0 0h2v1h2v1h2v2h2v1h2v1h2v2h-2v1H8v1H6v2H4v1H2v1H0z" /></svg
+            >START GAME
+          </button>
+          <button class="plate help" id="help"><span>?</span> HOW TO PLAY</button>
+        </div>
+      </section>
+      <div id="callout" hidden aria-live="polite"></div>
+      <div id="combo" class="plate" hidden></div>
+      <div id="bark" hidden></div>
+      <div id="reticle" hidden></div>
+      <dialog id="modal">
+        <div class="panel">
+          <h2 id="heading"></h2>
+          <div id="instructions">
+            <p>
+              <strong>Tap or click a hawk</strong> to score. You get three 20-second rounds. Each flock
+              flies faster!
+            </p>
+            <p>
+              <strong>Keep the streak going.</strong> Each hit adds 25 points to the next catch, up to
+              200. A missed shot breaks your streak.
+            </p>
+            <p>
+              <strong>Hit five in a row</strong> to unleash Smokey Rush for six seconds of double points
+              and extra birds.
+            </p>
+          </div>
+          <div id="results" hidden>
+            <div id="total"></div>
+            <div id="record"></div>
+            <dl>
+              <dt>Hawks</dt>
+              <dd id="hits"></dd>
+              <dt>Accuracy</dt>
+              <dd id="accuracy"></dd>
+              <dt>Best streak</dt>
+              <dd id="streak"></dd>
+            </dl>
+          </div>
+          <button id="confirm" class="primary"></button>
+          <button id="back" class="secondary">MAIN MENU</button>
+        </div>
+      </dialog>
+      <div id="loader" class="plate">LOADING…</div>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
