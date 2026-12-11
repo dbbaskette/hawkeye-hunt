@@ -130,7 +130,7 @@ function fleck(color) {
 export async function makeScene(canvas) {
   const [lake, vols, hawks, fetchSheet] = await Promise.all(['lake', 'vols', 'hawks', 'fetch'].map(load))
   const background = frame(lake)
-  const farmer = frame(vols, 20, 57, 715, 925)
+  const farmer = frame(vols, 65, 96, 685, 888)
   const dog = frame(vols, 920, 149, 614, 815)
   const run = [0, 333, 666].map((y) => frame(fetchSheet, 50, y, 660, 332))
   const carry = [0, 333, 666].map((y) => frame(fetchSheet, 810, y, 660, 332))
