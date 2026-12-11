@@ -29,16 +29,22 @@
           <span>BEST</span><b id="best">000000</b>
         </div>
         <div class="plate score" hidden><span id="round">R1</span><b id="points">000000</b></div>
-        <div class="plate timer" hidden>
-          <svg viewBox="0 0 16 16">
-            <path
-              d="M5 0h6v2H9v1h3v1h2v2h1v7h-2v2h-2v1H5v-1H3v-2H1V6h1V4h2V3h3V2H5zM5 5v1H4v1H3v5h2v2h6v-2h2V7h-1V6h-1V5zM7 6h2v3h2v2H7z"
-              fill-rule="evenodd"
-            /></svg
-          ><span id="time">20</span>
-        </div>
+        <div id="ammo" class="plate" hidden><i></i><i></i><i></i></div>
         <nav>
-          <button id="sound" class="plate icon" aria-label="Mute sound" title="Mute sound">
+          <button
+            class="plate icon"
+            id="music"
+            aria-label="Mute Rocky Top"
+            aria-pressed="true"
+            title="Mute Rocky Top"
+          >
+            <svg viewBox="0 0 20 20">
+              <path
+                d="M6 4h3V3h4V2h5v13h-1v1h-1v1h-4v-1h-1v-3h1v-1h4V6h-3v1H9v1H8v9H7v1H6v1H2v-1H1v-3h1v-1h4z"
+              />
+            </svg>
+          </button>
+          <button id="sound" class="plate icon" aria-label="Mute effects" title="Mute effects">
             <svg viewBox="0 0 20 20">
               <path d="M1 7h4V5h2V3h2V2h1v16H9v-1H7v-2H5v-2H1z" />
               <path
@@ -71,11 +77,20 @@
               <path d="M0 0h2v1h2v1h2v2h2v1h2v1h2v2h-2v1H8v1H6v2H4v1H2v1H0z" /></svg
             >START GAME
           </button>
-          <button class="plate help" id="help"><span>?</span> HOW TO PLAY</button>
+          <div class="options">
+            <button class="plate help" id="flock" title="Change flight size">
+              <span>⇄</span>2 HAWKS
+            </button>
+            <button class="plate help" id="help"><span>?</span> RULES</button>
+          </div>
         </div>
       </section>
       <div id="callout" hidden aria-live="polite"></div>
-      <div id="combo" class="plate" hidden></div>
+      <div id="tally" class="plate" hidden>
+        <div id="marks"></div>
+        <div id="goal"></div>
+      </div>
+      <div id="big" class="plate" hidden></div>
       <div id="bark" hidden></div>
       <div id="reticle" hidden></div>
       <dialog id="modal">
@@ -83,26 +98,30 @@
           <h2 id="heading"></h2>
           <div id="instructions">
             <p>
-              <strong>Tap or click a hawk</strong> to score. You get three 20-second rounds. Each flock
-              flies faster!
+              <strong>Three shots per flight.</strong> Tap or click the hawks before they escape. Pick
+              singles or pairs on the title screen.
             </p>
             <p>
-              <strong>Keep the streak going.</strong> Each hit adds 25 points to the next catch, up to
-              200. A missed shot breaks your streak.
+              <strong>Catch 6 of 10</strong> to start. Later rounds get faster and raise the goal. Get
+              all ten for 1,000 extra points.
             </p>
             <p>
-              <strong>Hit five in a row</strong> to unleash Smokey Rush for six seconds of double points
-              and extra birds.
+              <strong>Big hawks take two hits.</strong> Finish one for 250 extra points and Smokey will
+              fetch it!
             </p>
           </div>
           <div id="results" hidden>
             <div id="total"></div>
             <div id="record"></div>
             <dl>
+              <dt>Round</dt>
+              <dd id="finalRound"></dd>
               <dt>Hawks</dt>
               <dd id="hits"></dd>
               <dt>Accuracy</dt>
               <dd id="accuracy"></dd>
+              <dt>Smokey fetches</dt>
+              <dd id="fetches"></dd>
               <dt>Best streak</dt>
               <dd id="streak"></dd>
             </dl>
@@ -113,6 +132,7 @@
       </dialog>
       <div id="loader" class="plate">LOADING…</div>
     </main>
+    <audio id="track" preload="none" loop></audio>
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

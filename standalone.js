@@ -6,8 +6,10 @@ const jsTag = html.match(/<script [^>]*src="\.\/([^"]+)"><\/script>/)
 const cssTag = html.match(/<link rel="stylesheet" [^>]*href="\.\/([^"]+)">/)
 const js = await read(jsTag[1])
 const css = await read(cssTag[1])
-const art = {}
-for (const name of ['lake', 'hawks', 'vols']) {
+const art = {
+  './RockyTop.mp3': 'data:audio/mpeg;base64,' + (await readFile('dist/RockyTop.mp3')).toString('base64'),
+}
+for (const name of ['lake', 'hawks', 'vols', 'fetch']) {
   const url = './art/' + name + '.png'
   art[url] = 'data:image/png;base64,' + (await readFile('dist/' + url)).toString('base64')
 }

@@ -70,36 +70,82 @@ try {
   await tap('sound')
   assert.ok(await page.isVisible('#mute'))
   await tap('sound')
+  await tap('flock')
+  assert.match(await page.textContent('#flock'), /1 HAWK/)
   await tap('start')
-  await step(13)
-  for (let i = 1; i <= 5; i++) {
-    let target
-    await step(6)
-    for (let attempt = 0; attempt < 25 && !target; attempt++) target = await step(1, true)
-    assert.ok(target, 'bird visible')
+  const waitForTrack = () =>
+    page.waitForFunction(
+      () => {
+        const audio = document.getElementById('track')
+        return (
+          audio.loop &&
+          !audio.paused &&
+          audio.currentTime > 0 &&
+          audio.duration > 69 &&
+          audio.duration < 70
+        )
+      },
+      null,
+      { polling: 100, timeout: 5000 },
+    )
+  await waitForTrack()
+  await tap('music')
+  assert.ok(await page.locator('#track').evaluate((audio) => audio.paused))
+  await tap('music')
+  await waitForTrack()
+  await step(16)
+  await screen('first')
+  let sawBig = false
+  for (let i = 0; i < 10; i++) {
+    const target = await step(4, true)
+    assert.ok(target, 'hawk visible')
+    const big = await page.isVisible('#big')
+    if (big) {
+      sawBig = true
+      await screen('big')
+      assert.equal(await page.textContent('#big'), '2 HITS')
+      await page.touchscreen.tap(...target)
+      assert.equal(await page.textContent('#big'), '1 HIT')
+      await screen('tagged')
+    }
     await page.touchscreen.tap(...target)
-    assert.equal(Number(await page.textContent('#points')), i * 100 + i * (i - 1) * 12.5)
+    assert.equal(await page.locator('#marks .caught').count(), i + 1)
+    if (big) {
+      await step(10)
+      await screen('running')
+      await tap('pause')
+      assert.ok(await page.locator('#track').evaluate((audio) => audio.paused))
+      await step(35)
+      await tap('confirm')
+      await waitForTrack()
+      assert.ok(await page.isVisible('#game.fetching'))
+      await step(11)
+      await screen('carrying')
+      await page.setViewportSize({ width: 844, height: 390 })
+      await step(1)
+      await screen('landscape')
+      await page.setViewportSize({ width: 390, height: 844 })
+      await step(9)
+      assert.equal(await page.isVisible('#game.fetching'), false)
+    } else await step(10)
   }
-  await step(3)
-  await screen('rush')
-  assert.match(await page.textContent('#combo'), /RUSH/)
-  assert.ok(await page.isVisible('#bark'))
-  await tap('pause')
-  const timer = await page.textContent('#time')
-  await step(20)
-  assert.equal(await page.textContent('#time'), timer)
-  await tap('confirm')
-  await page.setViewportSize({ width: 844, height: 390 })
-  await step(30)
-  await screen('landscape')
+  assert.ok(sawBig)
+  assert.match(await page.textContent('#callout'), /PERFECT/)
+  assert.equal(await page.textContent('#points'), '002250')
+  await step(36)
+  assert.equal(await page.textContent('#round'), 'R2')
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   assert.equal(await page.textContent('#heading'), 'PAUSED')
   await tap('confirm')
-  await page.setViewportSize({ width: 390, height: 844 })
-  for (let i = 0; i < 12; i++) await step(50)
-  assert.equal(await page.textContent('#heading'), 'TIME’S UP!')
-  assert.equal(await page.textContent('#accuracy'), '100%')
-  assert.equal(await page.textContent('#total'), '000750')
+  for (let i = 0; i < 10; i++) {
+    for (let j = 0; j < 3; j++) await page.touchscreen.tap(24, 675)
+    await step(14)
+  }
+  assert.equal(await page.textContent('#heading'), 'GAME OVER')
+  assert.ok(await page.locator('#track').evaluate((audio) => audio.paused))
+  assert.equal(await page.textContent('#hits'), '10')
+  assert.equal(await page.textContent('#fetches'), '1')
+  assert.equal(await page.textContent('#accuracy'), '27%')
   await screen('results')
   await tap('confirm')
   assert.equal(await page.textContent('#points'), '000000')
@@ -107,22 +153,25 @@ try {
   await tap('back')
   await page.reload()
   await page.waitForSelector('.ready', { state: 'attached', timeout: 8000 })
-  assert.equal(await page.textContent('#best'), '000750')
+  assert.equal(await page.textContent('#best'), '002250')
   await page.setViewportSize({ width: 1366, height: 768 })
   await step(2)
   await screen('desktop')
-  await page.mouse.click(680, 470)
-  const target = await step(21, true)
-  await page.mouse.click(...target)
-  assert.equal(await page.textContent('#points'), '000100')
-  await step(6)
-  await screen('mouse')
+  await page.click('#start', { force: true })
+  await step(18)
+  assert.equal(await page.locator('#marks .flying').count(), 2)
+  await screen('pair')
+  await page.mouse.click(300, 670)
+  assert.equal(await page.locator('#ammo i.spent').count(), 1)
+  await step(64)
+  await screen('escape')
+  assert.equal(await page.locator('#marks .missed').count(), 2)
   assert.deepEqual(requests, [])
   assert.deepEqual(errors, [])
   console.log(
     'PASS',
     browser.version(),
-    'offline WebGL, touch, rush, pause, rotate, finish, replay, persistence, mouse',
+    'offline WebGL, music, touch, two hits, fetch, pause, rotate, finish, replay, persistence, mouse',
   )
 } finally {
   await browser.close()

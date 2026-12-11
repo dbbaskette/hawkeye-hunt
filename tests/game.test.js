@@ -1,48 +1,110 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Hunt, findBird, flight } from '../src/game.js'
+import { Hunt, HAWKS, PERFECT, BIG_BONUS, FETCH_TIME, findBird, flight } from '../src/game.js'
 
-function playing() {
-  const h = new Hunt(() => 0.42)
-  h.advance(1.2)
+function until(h, condition) {
+  for (let i = 0; i < 400 && !condition(); i++) h.advance(0.05)
+  assert.ok(condition())
+}
+
+function playing(size = 2) {
+  const h = new Hunt(() => 0, size)
+  until(h, () => h.phase === 'flying')
   return h
 }
-function hit(h) {
-  h.spawn()
-  return h.shoot(h.birds.at(-1))
-}
 
-test('round intro blocks shots, a hit consumes exactly one bird', () => {
-  const h = new Hunt()
-  h.shoot()
+test('intro and flight breaks block shots, pairs share three attempts', () => {
+  const h = new Hunt(() => 0)
+  assert.equal(h.shoot(), undefined)
   assert.equal(h.shots, 0)
-  h.advance(1.2)
-  const b = h.birds[0]
-  assert.equal(h.shoot(b).points, 100)
-  assert.equal(h.shoot(b).points, 0)
-  assert.equal(h.hits, 1)
-  assert.equal(h.shots, 2)
-  assert.equal(h.streak, 0)
-  assert.equal(hit(h).points, 100)
-})
-
-test('five straight hits start six seconds of double points', () => {
-  const h = playing()
-  assert.deepEqual(
-    Array.from({ length: 5 }, () => hit(h).points),
-    [100, 125, 150, 175, 200],
-  )
-  assert.equal(h.rush, 6)
-  assert.equal(hit(h).points, 400)
+  h.advance(1.5)
+  assert.equal(h.birds.length, 2)
   h.shoot()
-  assert.equal(hit(h).points, 200)
-  assert.equal(h.longest, 6)
-  for (let i = 0; i < 61; i++) h.advance(0.1)
-  assert.equal(h.rush, 0)
-  assert.equal(hit(h).points, 125)
+  h.shoot()
+  h.shoot(h.birds[0])
+  assert.equal(h.ammo, 0)
+  assert.equal(h.tally, 1)
+  assert.equal(h.shoot(h.birds[0]), undefined)
+  assert.deepEqual(h.marks.slice(0, 2), ['caught', 'missed'])
+  until(h, () => h.phase === 'flying')
+  assert.equal(h.ammo, 3)
+  assert.equal(h.birds.length, 2)
 })
 
-test('matches nearest hawk on resize and grants a touch margin', () => {
+test('big hawk requires two hits and counts as one catch, next flight waits for fetch', () => {
+  const h = playing()
+  h.shoot(h.birds[0])
+  h.shoot(h.birds[0])
+  until(h, () => h.phase === 'flying')
+  const big = h.birds[0]
+  assert.ok(big.big)
+  assert.equal(h.shoot(big).points, 0)
+  assert.equal(big.remaining, 1)
+  assert.equal(h.retrieval, null)
+  assert.equal(h.tally, 2)
+  assert.equal(h.shoot(big).points, 100 + BIG_BONUS)
+  assert.equal(h.retrieval.bird, big)
+  assert.equal(h.tally, 3)
+  assert.equal(h.hits, 4)
+  assert.equal(h.ammo, 1)
+  h.shoot(h.birds[0])
+  h.advance(FETCH_TIME - 0.1)
+  assert.equal(h.phase, 'settle')
+  assert.equal(h.fetches, 0)
+  h.advance(0.2)
+  assert.equal(h.phase, 'flying')
+  assert.equal(h.fetches, 1)
+  assert.equal(h.retrieval, null)
+})
+
+test('an unfinished big hawk escapes on timeout and cannot be fetched later', () => {
+  const h = playing(1)
+  h.shoot(h.birds[0])
+  until(h, () => h.phase === 'flying')
+  const big = h.birds[0]
+  h.shoot(big)
+  h.advance(7)
+  assert.equal(h.marks[1], 'missed')
+  assert.equal(h.shoot(big), undefined)
+  assert.equal(h.catches, 1)
+  assert.equal(h.retrieval, null)
+})
+
+test('singles and pairs end after ten hawks if below the goal', () => {
+  for (const size of [1, 2]) {
+    const h = playing(size)
+    while (!h.ended) {
+      if (h.phase === 'flying') {
+        const bird = h.birds[0]
+        h.shoot(h.catches < 5 ? bird : undefined)
+      } else h.advance(0.1)
+    }
+    assert.equal(h.tally, 5)
+    assert.equal(h.presented, HAWKS)
+    assert.equal(h.round, 1)
+    assert.equal(h.marks.filter((m) => m === 'missed').length, 5)
+  }
+})
+
+test('perfect bonus, increasing speed and goals, one big hawk every round', () => {
+  const h = playing()
+  const speed = h.birds[0].speed
+  for (let round = 1; round <= 11; round++) {
+    assert.equal(h.goal, Math.min(10, 6 + Math.floor((round - 1) / 2)))
+    const prior = h.score
+    while (h.phase !== 'clear') {
+      if (h.phase === 'flying') h.shoot(h.birds[0])
+      else h.advance(0.1)
+    }
+    assert.equal(h.fetches, round)
+    assert.equal(h.score - prior, HAWKS * (100 + 25 * (round - 1)) + BIG_BONUS + PERFECT)
+    until(h, () => h.phase === 'flying')
+    assert.ok(h.birds[0].speed > speed)
+    assert.equal(h.tally, 0)
+  }
+})
+
+test('tracks a bird through rotation with generous touch margin', () => {
   const h = playing()
   h.advance(1.8)
   const b = h.birds[0]
@@ -58,21 +120,15 @@ test('matches nearest hawk on resize and grants a touch margin', () => {
   }
 })
 
-test('three faster rounds, no stale birds, score freezes on completion', () => {
+test('exactly meeting the goal advances without the perfect bonus', () => {
   const h = playing()
-  hit(h)
-  const durations = []
-  for (let i = 1; i <= 3; i++) {
-    assert.equal(h.round, i)
-    while (h.intro > 0) h.advance(0.05)
-    durations.push(h.birds[0].duration)
-    while (!h.ended && h.round === i) h.advance(0.05)
-    if (i < 3) assert.equal(h.birds.length, 0)
+  for (let flight = 0; flight < 5; flight++) {
+    if (flight < 3) {
+      while (h.phase === 'flying') h.shoot(h.birds[0])
+    } else h.advance(7)
+    until(h, () => h.phase !== 'settle')
   }
-  assert.ok(durations[0] > durations[1] && durations[1] > durations[2])
-  assert.ok(Math.round(h.played * 1000) >= 60000 && h.played < 60.16)
-  assert.equal(h.ended, true)
-  h.shoot(h.birds[0])
-  assert.equal(h.score, 100)
-  assert.equal(h.shots, 1)
+  assert.equal(h.phase, 'clear')
+  assert.equal(h.tally, h.goal)
+  assert.equal(h.score, 600 + BIG_BONUS)
 })

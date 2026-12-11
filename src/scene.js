@@ -10,7 +10,7 @@ import {
   LinearFilter,
   DoubleSide,
 } from 'three'
-import { flight } from './game.js'
+import { flight, PICKUP_TIME, FETCH_TIME } from './game.js'
 
 function load(name) {
   const image = new Image()
@@ -128,10 +128,12 @@ function fleck(color) {
 }
 
 export async function makeScene(canvas) {
-  const [lake, vols, hawks] = await Promise.all(['lake', 'vols', 'hawks'].map(load))
+  const [lake, vols, hawks, fetchSheet] = await Promise.all(['lake', 'vols', 'hawks', 'fetch'].map(load))
   const background = frame(lake)
   const farmer = frame(vols, 20, 57, 715, 925)
   const dog = frame(vols, 920, 149, 614, 815)
+  const run = [0, 333, 666].map((y) => frame(fetchSheet, 50, y, 660, 332))
+  const carry = [0, 333, 666].map((y) => frame(fetchSheet, 810, y, 660, 332))
   const wings = [
     frame(hawks, 0, 0, 577, 540),
     frame(hawks, 627, 0, 627, 540),
@@ -158,9 +160,59 @@ export async function makeScene(canvas) {
     const dy = [-30, -30, 71, -14][i]
     draw(f, x + direction * dx * s, y + dy * s, direction * f.w * s, f.h * s, angle)
   }
-  function burst(x, y, hit) {
+  function retrieve({ bird: hawk, elapsed }, home) {
+    const start = flight(hawk, w, h)
+    const width = Math.min(w * 0.39, h * 0.4)
+    const shore = h - Math.min(h * 0.052, w * 0.028)
+    const landing = Math.max(w * 0.28, Math.min(w * 0.45, start.x))
+    const returning = elapsed >= PICKUP_TIME
+    const leg = returning ? (elapsed - PICKUP_TIME) / (FETCH_TIME - PICKUP_TIME) : elapsed / PICKUP_TIME
+    const progress = 0.5 - Math.cos(leg * Math.PI) * 0.5
+    const pickup = landing + width * 0.35
+    const x =
+      pickup + (Math.min(home, w - width * 0.47) - pickup) * (returning ? progress : 1 - progress)
+    const stride = reduced ? 0 : leg * 4
+    const lift = Math.max(0, Math.cos(stride * 2 * Math.PI)) * width * 0.044
+    const y = shore - width * 0.225 - lift
+    if (!returning) {
+      const fall = Math.min(1, elapsed / 0.84)
+      const size = start.size * (1 - fall) + width * 0.32 * fall
+      const bounce = Math.max(0, 1 - Math.abs(elapsed - 0.97) / 0.13)
+      bird(
+        {
+          x: start.x + (landing - start.x) * fall,
+          y: start.y + (shore - size * 0.48 - start.y) * fall * fall - width * 0.06 * bounce,
+          direction: start.direction,
+          size,
+          flap: 2,
+        },
+        (reduced ? 0 : Math.PI * 2.12 * fall) * start.direction,
+      )
+    }
+    // The two columns have opposite headings. Turn over the catch before
+    // accelerating home so the change of silhouette reads as a pickup.
+    const pose = leg < 0.07 || leg > 0.93 ? 1 : Math.floor((stride % 1) * 3)
+    const frame = (returning ? carry : run)[pose]
+    draw(frame, x, y, width, (width * frame.h) / frame.w)
+    const sparkle = Math.abs(elapsed - PICKUP_TIME)
+    if (sparkle < 0.24) {
+      for (let i = 0; i < 7; i++) {
+        const angle = (i * Math.PI) / 6
+        const radius = width * (0.18 + sparkle)
+        draw(
+          confetti[i % 3],
+          x + radius * Math.cos(angle),
+          y - radius * Math.sin(angle),
+          width * 0.055,
+          width * 0.027,
+          -angle,
+        )
+      }
+    }
+  }
+  function burst(x, y, hit, caught) {
     recoil = 0.17
-    if (hit) cheer = 0.87
+    if (caught) cheer = 0.87
     for (let i = 0; i < (hit ? 20 : 7); i++) {
       const angle = Math.random() * Math.PI * 2
       const speed = (70 + Math.random() * 170) * (hit ? 1 : 0.55)
@@ -224,7 +276,9 @@ export async function makeScene(canvas) {
       }
     } else {
       band = null
-      for (const b of game.birds) bird(flight(b, w, h))
+      for (const b of game.birds) if (!b.big) bird(flight(b, w, h))
+      const big = game.birds.find((b) => b.big)
+      if (big) bird(flight(big, w, h))
     }
     recoil = Math.max(0, recoil - dt)
     cheer = Math.max(0, cheer - dt)
@@ -237,14 +291,16 @@ export async function makeScene(canvas) {
     const dx = w - dh * 0.375 - w * (portrait ? 0.015 : 0.052)
     const dy = h - dh * 0.427
     draw(farmer, fx, fy + Math.sin(t * 2.1) * fh * 0.005, fh * 0.773, fh, -kick * 0.056)
-    draw(
-      dog,
-      dx,
-      menu ? dy : h - dh * 0.18 - dh * jump * 0.52,
-      dh * 0.753,
-      dh,
-      Math.sin(t * 3) * 0.012 - jump * 0.09,
-    )
+    if (game?.retrieval) retrieve(game.retrieval, dx)
+    else
+      draw(
+        dog,
+        dx,
+        menu ? dy : h - dh * 0.18 - dh * jump * 0.52,
+        dh * 0.753,
+        dh,
+        Math.sin(t * 3) * 0.012 - jump * 0.09,
+      )
     if (kick > 0.3) {
       const x = fx + fh * 0.357,
         y = fy - fh * 0.46

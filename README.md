@@ -6,7 +6,15 @@ An unofficial fan game built with HTML and Three.js. No affiliation with either 
 
 Open **dist/Hawkeye-Hunt.html** directly in a browser to play offline. To play on a phone over a trusted local network, run `npm run dev -- --host` and open the network address Vite prints. Only do this on a network where you want to share the dev server.
 
-Click or tap the flying hawks. Hits earn 100 to 200 points. Five consecutive hits trigger a six-second Smokey Rush with double points and faster spawns. A miss resets the streak. The highest completed score is saved locally when browser storage is available. Use the pause button, P or Escape to pause. Sound starts after user interaction.
+Choose singles or pairs on the title screen. Each flight gives you three shots. Catch at least six of ten hawks in round one. The goal goes up by one every two rounds until you need all ten. Later rounds fly faster and give you less time.
+
+One oversized hawk appears at random after the opening flight of each round. Hit it twice for 250 extra points and a fetch from Smokey. Both shots count toward accuracy, but the big hawk counts once toward the goal. A perfect round adds 1,000 points.
+
+The highest completed score is saved locally when browser storage is available. Pause with the pause button, P or Escape.
+
+## Soundtrack
+
+“Rocky Top” on banjo by Adam Lee Marcus, supplied for the game. The audio is bundled locally and loops during play. Use the music note to toggle the soundtrack and the speaker to toggle game effects. The offline build includes the track.
 
 ## Development
 
@@ -18,7 +26,7 @@ Use Node 22.12+ and install dependencies with `npm ci`.
 - `npm run test:browser` plays through the built file using installed Google Chrome in a temporary profile. It saves screenshots in test-results.
 - `node tests/preview.js` captures layouts from a running dev server on port 5173.
 
-The Three.js renderer uses an orthographic scene with layered textured planes. A Canvas 2D fallback supports devices without WebGL 2. Artwork and generation prompts are documented in [ART.md](ART.md). Audio is synthesized with Web Audio. Fonts are bundled through Fontsource.
+The Three.js renderer uses an orthographic scene with layered textured planes. A Canvas 2D fallback supports devices without WebGL 2. Artwork and generation prompts are documented in [ART.md](ART.md). Game effects are synthesized with Web Audio. Fonts are bundled through Fontsource.
 
 The optional macOS guest script runs the logic tests and build with local dependencies using the shared macos-test-suite runner. Browser tests run separately on the host.
 

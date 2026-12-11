@@ -1,4 +1,4 @@
-import { Hunt, findBird } from './game.js'
+import { Hunt, findBird, flight, HAWKS, PERFECT, PICKUP_TIME } from './game.js'
 import { makeScene } from './scene.js'
 import { paintLogo } from './logo.js'
 import * as sound from './sound.js'
@@ -12,7 +12,14 @@ let mode = 'menu',
   game,
   best = 0,
   scene
-let barkUntil = 0
+let barkUntil = 0,
+  flockSize = 2,
+  phase
+const markers = Array.from({ length: HAWKS }, () => $('marks').appendChild(document.createElement('i')))
+$('flock').onclick = () => {
+  flockSize = 3 - flockSize
+  $('flock').lastChild.textContent = flockSize === 1 ? '1 HAWK' : '2 HAWKS'
+}
 let last = performance.now(),
   round = 0,
   lastMenuPaint = 0
@@ -38,29 +45,63 @@ document.onfullscreenchange = () => {
 $('sound').onclick = () => {
   sound.toggle()
   $('sound').classList.toggle('muted', sound.muted)
-  const label = sound.muted ? 'Enable sound' : 'Mute sound'
+  const label = sound.muted ? 'Enable effects' : 'Mute effects'
   $('sound').setAttribute('aria-label', label)
   $('sound').title = label
 }
 
+const track = $('track')
+track.src = window.gameArt?.['./RockyTop.mp3'] ?? './RockyTop.mp3'
+track.volume = 0.3
+let musicEnabled = true
+try {
+  musicEnabled = localStorage.getItem('hawkeye-music') !== 'off'
+} catch {}
+
+function updateMusic() {
+  const label = musicEnabled ? 'Mute Rocky Top' : 'Enable Rocky Top'
+  $('music').setAttribute('aria-pressed', String(musicEnabled))
+  $('music').title = label
+  $('music').setAttribute('aria-label', label)
+  if (!musicEnabled || mode !== 'playing') {
+    track.pause()
+    return
+  }
+  track.play().catch((error) => {
+    if (error.name === 'AbortError') return
+    musicEnabled = false
+    updateMusic()
+    console.warn('Soundtrack playback failed', error)
+  })
+}
+$('music').onclick = () => {
+  musicEnabled = !musicEnabled
+  try {
+    localStorage.setItem('hawkeye-music', musicEnabled ? 'on' : 'off')
+  } catch {}
+  updateMusic()
+}
+updateMusic()
+
 function show(next) {
   mode = next
+  updateMusic()
   root.dataset.mode = mode
   const playing = mode === 'playing'
   $('best').parentElement.hidden = !!game
   $('points').parentElement.hidden = !game
-  $('time').parentElement.hidden = !game
+  $('ammo').hidden = !game
   $('pause').hidden = !playing
   $('full').hidden = !!game || !document.fullscreenEnabled
-  $('reticle').hidden = $('combo').hidden = $('callout').hidden = true
+  $('reticle').hidden = $('tally').hidden = $('big').hidden = $('callout').hidden = true
   $('bark').hidden = true
-  root.classList.remove('rush')
+  root.classList.remove('fetching')
   if (modal.open) modal.close()
   if (mode === 'menu' || playing) return
   const [heading, button] = {
     help: ['HOW TO PLAY', 'GOT IT'],
     paused: ['PAUSED', 'RESUME'],
-    over: ['TIME’S UP!', 'PLAY AGAIN'],
+    over: ['GAME OVER', 'PLAY AGAIN'],
   }[mode]
   $('heading').textContent = heading
   $('instructions').hidden = mode !== 'help'
@@ -73,8 +114,10 @@ function show(next) {
 
 function start() {
   sound.unlock()
+  if (track.currentTime) track.currentTime = 0
   scene.clear()
-  game = new Hunt()
+  game = new Hunt(Math.random, flockSize)
+  phase = null
   barkUntil = 0
   round = 0
   last = performance.now()
@@ -91,7 +134,9 @@ function end() {
   $('best').textContent = digits(best)
   $('total').textContent = digits(game.score)
   $('record').textContent = record ? 'NEW HIGH SCORE!' : 'BEST ' + digits(best)
-  $('hits').textContent = game.hits
+  $('hits').textContent = game.catches
+  $('fetches').textContent = game.fetches
+  $('finalRound').textContent = game.round + ' (' + game.tally + ' of ' + game.goal + ')'
   $('accuracy').textContent = Math.round((game.hits / Math.max(game.shots, 1)) * 100) + '%'
   $('streak').textContent = game.longest
   sound.melody(record ? [523, 659, 784, 1047, 784, 1047, 1319] : [784, 659, 523, 392, 523], 0.13)
@@ -142,27 +187,58 @@ window.addEventListener('keydown', (e) => {
   }
 })
 
+function bark(message) {
+  barkUntil = game.played + 0.78
+  $('bark').textContent = message
+}
+
 function updateHud() {
-  const { streak, rush, score, time, intro } = game
   if (round !== game.round) {
     round = game.round
     $('round').textContent = 'R' + round
-    $('callout').textContent = 'ROUND ' + round
     sound.melody([392, 523, 659, 784, 1047], 0.12)
   }
-  $('callout').hidden = !intro
-  const shown = Math.ceil(time).toString().padStart(2, '0')
-  if ($('time').textContent !== shown) {
-    $('time').textContent = shown
-    if (time < 5 && shown !== '00') sound.melody([440])
+  if (phase !== game.phase) {
+    phase = game.phase
+    let banner = ''
+    if (phase === 'intro') banner = 'ROUND ' + round + '\nCATCH ' + game.goal + ' OF 10'
+    if (phase === 'settle' && game.birds.length) {
+      banner = 'FLEW AWAY!'
+      sound.melody([392, 330, 196], 0.13)
+      bark('HA HA!')
+    }
+    if (phase === 'clear') {
+      banner = game.tally === HAWKS ? 'PERFECT!\n+' + PERFECT : 'ROUND CLEAR!'
+      sound.melody([523, 659, 784, 1047, 1319])
+    }
+    $('callout').textContent = banner
   }
-  if ($('points').textContent !== digits(score)) $('points').textContent = digits(score)
-  $('combo').hidden = !!intro || (!rush && streak < 2)
-  const line = rush ? '2X RUSH ' + Math.ceil(rush) + 's' : streak + ' HIT STREAK'
-  if ($('combo').textContent !== line) $('combo').textContent = line
-  $('bark').hidden = game.played > barkUntil || !barkUntil || !!intro
-  root.classList.toggle('rush', rush > 0 && !intro)
-  $('combo').classList.toggle('rush', rush > 0)
+  $('callout').hidden = !$('callout').textContent
+  $('tally').hidden = false
+  const goal = game.tally + ' / 10  ·  GOAL ' + game.goal
+  if ($('goal').textContent !== goal) $('goal').textContent = goal
+  markers.forEach((mark, i) => {
+    const name = game.marks[i] + (i + 1 === game.goal ? ' pass' : '')
+    if (mark.className !== name) mark.className = name
+  })
+  const shots = game.ammo + (game.ammo === 1 ? ' shot left' : ' shots left')
+  if ($('ammo').ariaLabel !== shots) {
+    $('ammo').ariaLabel = shots
+    Array.from($('ammo').children).forEach((item, i) => item.classList.toggle('spent', i >= game.ammo))
+  }
+  const big = phase === 'flying' && game.birds.find((b) => b.big)
+  $('big').hidden = !big
+  if (big) {
+    const { x, y, size } = flight(big, world.clientWidth, world.clientHeight)
+    $('big').style.left = x + 'px'
+    $('big').style.top = y + size * 0.46 + 'px'
+    const text = big.remaining === 2 ? '2 HITS' : '1 HIT'
+    if ($('big').textContent !== text) $('big').textContent = text
+    $('big').classList.toggle('last', big.remaining === 1)
+  }
+  if ($('points').textContent !== digits(game.score)) $('points').textContent = digits(game.score)
+  $('bark').hidden = game.played > barkUntil || !barkUntil || !!game.retrieval || phase === 'intro'
+  root.classList.toggle('fetching', !!game.retrieval)
 }
 function pop(x, y, text) {
   const el = document.createElement('div')
@@ -176,7 +252,7 @@ function pop(x, y, text) {
   ).onfinish = () => el.remove()
 }
 world.addEventListener('pointerdown', (e) => {
-  if (mode !== 'playing' || e.button !== 0 || game.intro) return
+  if (mode !== 'playing' || e.button !== 0 || game.phase !== 'flying') return
   const { clientX: x, clientY: y } = e
   const bird = findBird(
     game.birds,
@@ -186,14 +262,11 @@ world.addEventListener('pointerdown', (e) => {
     world.clientHeight,
     e.pointerType !== 'mouse',
   )
-  const { points, bonus } = game.shoot(bird)
-  scene.burst(x, y, !!points)
-  if (points) {
-    pop(x, y, '+' + points)
-    barkUntil = game.played + 0.66
-    $('bark').textContent = bonus ? 'GO VOLS!' : ['AWOO!', 'WOOF!', 'YIP!'][game.hits % 3]
-  }
-  sound.fire(points, bonus, game.streak)
+  const { points, hit, fetch, caught } = game.shoot(bird)
+  scene.burst(x, y, hit, caught)
+  if (points) pop(x, y, '+' + points)
+  if (caught && !game.retrieval) bark(['AWOO!', 'WOOF!', 'YIP!'][game.catches % 3])
+  sound.fire(hit, fetch, Math.max(1, game.streak))
   updateHud()
 })
 world.addEventListener('pointermove', (e) => {
@@ -214,7 +287,11 @@ function tick(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
   last = now
   if (mode === 'playing') {
+    const fetching = game.retrieval
+    const before = fetching?.elapsed
     game.advance(dt)
+    if (before < PICKUP_TIME && fetching.elapsed >= PICKUP_TIME) sound.melody([784, 1047, 1319], 0.07)
+    if (fetching && !game.retrieval) bark('GO VOLS!')
     updateHud()
     if (game.ended) end()
   }
