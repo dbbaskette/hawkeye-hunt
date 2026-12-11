@@ -15,7 +15,7 @@ import { flight, PICKUP_TIME, FETCH_TIME } from './game.js'
 function load(name) {
   const image = new Image()
   const url = './art/' + name + '.png'
-  image.src = window.gameArt?.[url] ?? url
+  image.src = window.gameArt?.[url] ?? (name === 'vols' ? url + '?v=4e435711' : url)
   return image.decode().then(() => image)
 }
 
@@ -130,8 +130,8 @@ function fleck(color) {
 export async function makeScene(canvas) {
   const [lake, vols, hawks, fetchSheet] = await Promise.all(['lake', 'vols', 'hawks', 'fetch'].map(load))
   const background = frame(lake)
-  const farmer = frame(vols, 65, 96, 685, 888)
-  const dog = frame(vols, 920, 149, 614, 815)
+  const farmer = frame(vols, 18, 44, 840, 942)
+  const dog = frame(vols, 904, 148, 620, 816)
   const run = [0, 333, 666].map((y) => frame(fetchSheet, 50, y, 660, 332))
   const carry = [0, 333, 666].map((y) => frame(fetchSheet, 810, y, 660, 332))
   const wings = [
@@ -284,13 +284,16 @@ export async function makeScene(canvas) {
     cheer = Math.max(0, cheer - dt)
     const kick = reduced ? 0 : Math.sin((recoil / 0.17) * Math.PI)
     const jump = cheer > 0 ? Math.min(1, Math.sin((cheer / 0.87) * Math.PI) * 1.65) : 0
-    const fh = menu ? Math.min(w * 0.54, h * (portrait ? 0.292 : 0.5)) : Math.min(w * 0.35, h * 0.285)
+    const fh = menu
+      ? Math.min(w * (portrait ? 0.54 : 0.34), h * (portrait ? 0.292 : 0.5))
+      : Math.min(w * 0.35, h * 0.285)
     const dh = menu ? Math.min(w * 0.4, h * (portrait ? 0.265 : 0.412)) : Math.min(w * 0.26, h * 0.227)
-    const fx = fh * 0.39 + w * (portrait ? 0.013 : 0.038)
+    const fw = fh * (farmer.w / farmer.h)
+    const fx = fw * 0.5 + w * (portrait ? 0.013 : 0.038)
     const fy = h - fh * 0.448
     const dx = w - dh * 0.375 - w * (portrait ? 0.015 : 0.052)
     const dy = h - dh * 0.427
-    draw(farmer, fx, fy + Math.sin(t * 2.1) * fh * 0.005, fh * 0.773, fh, -kick * 0.056)
+    draw(farmer, fx, fy + Math.sin(t * 2.1) * fh * 0.005, fw, fh, -kick * 0.056)
     if (game?.retrieval) retrieve(game.retrieval, dx)
     else
       draw(
@@ -302,8 +305,8 @@ export async function makeScene(canvas) {
         Math.sin(t * 3) * 0.012 - jump * 0.09,
       )
     if (kick > 0.3) {
-      const x = fx + fh * 0.357,
-        y = fy - fh * 0.46
+      const x = fx + fw * 0.48,
+        y = fy - fh * 0.478
       for (let i = 0; i < 4; i++) draw(confetti[i % 2], x, y, fh * 0.27 * kick, fh * 0.054, i * 0.785)
     }
     draw(bank, w / 2, h - Math.min(h * 0.06, w * 0.038), w, Math.min(h * 0.12, w * 0.076))
