@@ -1,5 +1,11 @@
 // The sign is painted on an integer grid, including the bevels and extrusion.
 const letters = {
+  G: ['011110','111111','110011','110000','110111','110011','111111','011110'],
+  O: ['011110','111111','110011','110011','110011','110011','111111','011110'],
+  D: ['111110','111111','110011','110011','110011','110011','111111','111110'],
+  B: ['111110','111111','110011','111110','111111','110011','111111','111110'],
+  ' ': Array(8).fill('000'),
+  '!': ['11','11','11','11','11','11','00','11'],
   H: ['110011', '110011', '110011', '111111', '111111', '110011', '110011', '110011'],
   A: ['011110', '111111', '110011', '110011', '111111', '111111', '110011', '110011'],
   W: [
@@ -19,9 +25,9 @@ const letters = {
   N: ['1100011', '1110011', '1111011', '1111011', '1101111', '1101111', '1100111', '1100011'],
   T: ['111111', '111111', '001100', '001100', '001100', '001100', '001100', '001100'],
 }
-export function paintLogo(canvas) {
-  const w = (canvas.width = 162)
-  canvas.height = 64
+export function paintLogo(canvas, reward = false) {
+  const w = (canvas.width = reward ? 178 : 162)
+  canvas.height = reward ? 34 : 64
   const ctx = canvas.getContext('2d')
   const navy = '#101431'
   function box(x, y, width, height, color) {
@@ -29,6 +35,8 @@ export function paintLogo(canvas) {
     ctx.fillRect(x, y, width, height)
   }
   // Checkerboard pennants behind the second line.
+  const flagX = reward ? 59 : 49
+  const flagY = reward ? 7 : 38
   for (const side of [1, -1]) {
     ctx.save()
     ctx.translate(w / 2, 0)
@@ -38,13 +46,13 @@ export function paintLogo(canvas) {
       [2, 0, navy],
       [0, 0, null],
     ]) {
-      for (let x = 49; x < 78; x++) {
-        const offset = Math.round(Math.sin((x - 44) / 6) * 2)
+      for (let x = flagX; x < flagX + 29; x++) {
+        const offset = Math.round(Math.sin((x - flagX + 5) / 6) * 2)
         for (let j = 0; j < 15; j++) {
-          if (x > 77 - Math.min(j, 14 - j)) continue
+          if (x > flagX + 28 - Math.min(j, 14 - j)) continue
           const cream = (Math.floor(x / 5) + Math.floor(j / 5)) % 2
-          const fill = cream ? (x < 57 ? '#e6b598' : '#fff8de') : x < 57 ? '#cc4517' : '#ff7512'
-          box(x - pad, 38 + j + offset + dy - pad, 1 + 2 * pad, 1 + 2 * pad, color || fill)
+          const fill = cream ? (x < flagX + 8 ? '#e6b598' : '#fff8de') : x < flagX + 8 ? '#cc4517' : '#ff7512'
+          box(x - pad, flagY + j + offset + dy - pad, 1 + 2 * pad, 1 + 2 * pad, color || fill)
         }
       }
     }
@@ -77,6 +85,10 @@ export function paintLogo(canvas) {
       if (!blocks.some(([a, b]) => a === x && b === y - sy)) box(x, y, sx, 1, colors[0])
       if (!blocks.some(([a, b]) => a === x && b === y + sy)) box(x, y + sy - 1, sx, 1, colors[3])
     }
+  }
+  if (reward) {
+    word('GOOD BOY!', 3, 2, 3, ['#fffacf', '#ffcf33', '#ff9011', '#ed570d', '#a23220'])
+    return
   }
   box(20, 26, 122, 11, navy)
   word('HAWKEYE', 3, 3, 3, ['#ffffff', '#fffced', '#ffedbb', '#f7ba68', '#ae4632'])

@@ -10,7 +10,9 @@ Choose singles or pairs on the title screen. Each flight gives you three shots. 
 
 One oversized hawk appears at random after the opening flight of each round. Hit it twice for 250 extra points and a fetch from Smokey. Both shots count toward accuracy, but the big hawk counts once toward the goal. A perfect round adds 1,000 points.
 
-The highest completed score is saved locally when browser storage is available. Pause with the pause button, P or Escape.
+Clear a flight to earn 25 points per unused shot. Every five consecutive hits earn 100 points. On even rounds Smokey also fetches the last hawk of the first ordinary flight you clear without missing. Two barks announce an upcoming big hawk. Gold bars show how many hits it still needs.
+
+Singles and pairs have separate local high scores. The previous shared best carries over to pairs. Pause with the pause button, P or Escape. Music and effects controls are on the title and pause screens.
 
 ## Soundtrack
 
