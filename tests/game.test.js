@@ -96,8 +96,10 @@ test('perfect bonus, increasing speed and goals, one big hawk every round', () =
       if (h.phase === 'flying') h.shoot(h.birds[0])
       else h.advance(0.1)
     }
-    assert.equal(h.fetches, round)
-    assert.equal(h.score - prior, HAWKS * (100 + 25 * (round - 1)) + BIG_BONUS + PERFECT)
+    assert.equal(h.fetches, round + Math.floor(round / 2))
+    const streaks = Math.floor(round * 11 / 5) - Math.floor((round - 1) * 11 / 5)
+    const base = HAWKS * (100 + 25 * (round - 1)) + BIG_BONUS + PERFECT
+    assert.equal(h.score - prior, base + 4 * 25 + streaks * 100)
     until(h, () => h.phase === 'flying')
     assert.ok(h.birds[0].speed > speed)
     assert.equal(h.tally, 0)
@@ -130,5 +132,57 @@ test('exactly meeting the goal advances without the perfect bonus', () => {
   }
   assert.equal(h.phase, 'clear')
   assert.equal(h.tally, h.goal)
-  assert.equal(h.score, 600 + BIG_BONUS)
+  assert.equal(h.score, 600 + BIG_BONUS + 2 * 25 + 100)
+})
+
+test('stun pauses only the big hawk and a mixed result keeps the fetch', () => {
+  const h = playing()
+  h.shoot(h.birds[0])
+  h.shoot(h.birds[0])
+  assert.ok(h.bigNext)
+  until(h, () => h.phase === 'flying')
+  const [big, other] = h.birds
+  const start = flight(big, 390, 844)
+  h.shoot(big)
+  h.advance(0.15)
+  assert.deepEqual(flight(big, 390, 844), start)
+  assert.ok(other.travel > 0)
+  h.advance(0.1)
+  assert.ok(big.travel > 0)
+  h.shoot()
+  h.shoot(big)
+  assert.deepEqual(h.lastFetch, { big: true, points: 350 })
+  assert.deepEqual(h.marks.slice(2, 4), ['caught', 'missed'])
+})
+
+test('touch crossing times stay within 40 ms across phone orientations', () => {
+  function crossing(w, height) {
+    const h = playing(1)
+    const bird = h.birds[0]
+    bird.speed = bird.scale = 1
+    let ms = 0
+    for (let i = 0; i < 4000; i++) {
+      h.advance(0.001, w, height)
+      const pos = flight(bird, w, height)
+      if (findBird([bird], w / 2, pos.y, w, height, true)) ms++
+      else if (ms) return ms
+    }
+    assert.fail('never crossed center')
+  }
+  const portrait = crossing(390, 844)
+  const landscape = crossing(844, 390)
+  assert.ok(landscape >= 350 && Math.abs(portrait - landscape) <= 40)
+})
+
+test('clearing singles accurately beats spending every attempt', () => {
+  for (const [waste, expected] of [[false, 2925], [true, 2250]]) {
+    const h = playing(1)
+    while (h.phase !== 'clear') {
+      if (h.phase === 'flying') {
+        const b = h.birds[0]
+        h.shoot(waste && h.ammo > b.remaining ? undefined : b)
+      } else h.advance(0.1)
+    }
+    assert.equal(h.score, expected)
+  }
 })

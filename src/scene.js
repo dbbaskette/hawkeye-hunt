@@ -148,6 +148,7 @@ export async function makeScene(canvas) {
   let band
   let w = 0,
     h = 0,
+    falling = [],
     particles = [],
     recoil = 0,
     cheer = 0,
@@ -210,9 +211,23 @@ export async function makeScene(canvas) {
       }
     }
   }
-  function burst(x, y, hit, caught) {
+  function tumble(dt) {
+    for (const fall of falling) {
+      fall.elapsed += dt
+      const u = Math.min(1, fall.elapsed / 0.62)
+      const start = flight(fall.bird, w, h)
+      const size = start.size * (1 - 0.7 * u)
+      const y = start.y + (h - start.y) * u * u - size * Math.sin(Math.PI * u) * 0.42
+      const x = start.x + start.direction * start.size * 0.65 * u
+      bird({ ...start, x, y, size, flap: 2 }, start.direction * u * 7)
+    }
+    falling = falling.filter(f => f.elapsed < 0.62)
+  }
+  function burst(x, y, hit, caught, downed) {
+    if (downed && !reduced) falling.push({ bird: downed, elapsed: 0 })
     recoil = 0.17
     if (caught) cheer = 0.87
+    if (reduced) return
     for (let i = 0; i < (hit ? 20 : 7); i++) {
       const angle = Math.random() * Math.PI * 2
       const speed = (70 + Math.random() * 170) * (hit ? 1 : 0.55)
@@ -224,7 +239,7 @@ export async function makeScene(canvas) {
         size: 3 + Math.random() * 6,
         angle,
         life: hit ? 0.56 : 0.27,
-        frame: hit ? confetti[i % 5] : confetti[4],
+        frame: hit ? confetti[i % 2 ? 2 : 3] : confetti[4],
       })
     }
   }
@@ -276,14 +291,33 @@ export async function makeScene(canvas) {
       }
     } else {
       band = null
+      tumble(dt)
       for (const b of game.birds) if (!b.big) bird(flight(b, w, h))
       const big = game.birds.find((b) => b.big)
-      if (big) bird(flight(big, w, h))
+      if (big) {
+        const pos = flight(big, w, h)
+        const stunned = !reduced && big.stun > 0 && !big.escape
+        bird(pos, stunned ? -0.28 * pos.direction : 0)
+        if (stunned) {
+          for (let i = 0; i < 3; i++) {
+            const a = big.stun * 10 + i * 2.094
+            const x = pos.x + Math.cos(a) * pos.size * 0.32
+            const y = pos.y - (0.45 + Math.sin(a) * 0.09) * pos.size
+            draw(confetti[2], x, y, 12, 4)
+            draw(confetti[0], x, y, 4, 12)
+          }
+        }
+      }
     }
     recoil = Math.max(0, recoil - dt)
     cheer = Math.max(0, cheer - dt)
     const kick = reduced ? 0 : Math.sin((recoil / 0.17) * Math.PI)
-    const jump = cheer > 0 ? Math.min(1, Math.sin((cheer / 0.87) * Math.PI) * 1.65) : 0
+    const ready = game?.bigNext && game.wait <= 0.45
+    const laughing = game?.phase === 'settle' && game.birds.length === game.flockSize
+    const perfect = game?.phase === 'clear' && game.tally === game.marks.length
+    const hop = cheer > 0 ? Math.min(1, Math.sin((cheer / 0.87) * Math.PI) * 1.65) : 0
+    const jump = reduced ? 0 : perfect ? Math.abs(Math.sin(t * 8)) * 1.35
+      : ready ? 0.85 : laughing ? 0.55 + Math.sin(t * 24) * 0.12 : hop
     const fh = menu
       ? Math.min(w * (portrait ? 0.54 : 0.34), h * (portrait ? 0.292 : 0.5))
       : Math.min(w * 0.35, h * 0.285)
@@ -302,7 +336,7 @@ export async function makeScene(canvas) {
         menu ? dy : h - dh * 0.18 - dh * jump * 0.52,
         dh * 0.753,
         dh,
-        Math.sin(t * 3) * 0.012 - jump * 0.09,
+        Math.sin(t * 3) * 0.012 - jump * 0.09 + (laughing ? Math.sin(t * 20) * 0.12 : 0),
       )
     if (kick > 0.3) {
       const x = fx + fw * 0.48,
@@ -325,6 +359,7 @@ export async function makeScene(canvas) {
     render,
     burst,
     clear() {
+      falling = []
       particles = []
       recoil = cheer = 0
     },

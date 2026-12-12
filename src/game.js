@@ -3,6 +3,8 @@ export const FETCH_TIME = 3
 export const PICKUP_TIME = 1.55
 export const BIG_BONUS = 250
 export const PERFECT = 1000
+export const SPARE = 25
+export const STREAK = 100
 
 export class Hunt {
   constructor(random = Math.random, flockSize = 2) {
@@ -23,12 +25,15 @@ export class Hunt {
     this.presented = this.tally = 0
     this.goal = Math.min(10, 6 + Math.floor((this.round - 1) / 2))
     this.bigIndex = this.flockSize + Math.floor(this.random() * (HAWKS - this.flockSize))
+    this.bonusFetch = this.round % 2 === 0
+    this.lastFetch = null
     this.ammo = 3
     this.retrieval = null
   }
 
   launch() {
     this.phase = 'flying'
+    this.lastFetch = null
     this.birds = []
     this.ammo = 3
     this.time = Math.max(3.6, 6.3 - 0.23 * (this.round - 1))
@@ -43,6 +48,9 @@ export class Hunt {
         big,
         remaining: big ? 2 : 1,
         age: 0,
+        travel: 0,
+        stun: 0,
+        style: big ? 'swoop' : ['swoop', 'bank', 'dart'][Math.floor(this.random() * Math.min(3, this.round + 1))],
         escape: 0,
         side: i ? -firstSide : firstSide,
         high: i ? !firstHigh : firstHigh,
@@ -60,7 +68,12 @@ export class Hunt {
     if (this.birds.length) this.streak = 0
   }
 
-  advance(dt) {
+  get bigNext() {
+    return (this.phase === 'intro' || this.phase === 'settle') &&
+      this.bigIndex >= this.presented && this.bigIndex < this.presented + this.flockSize
+  }
+
+  advance(dt, touchWidth = 0, touchHeight = 0) {
     if (this.ended) return
     this.played += dt
     if (this.retrieval) {
@@ -71,7 +84,14 @@ export class Hunt {
       }
     }
     if (this.phase === 'flying') {
-      for (const bird of this.birds) bird.age += dt
+      for (const bird of this.birds) {
+        const moving = Math.max(0, dt - bird.stun)
+        bird.age += moving
+        bird.stun = Math.max(0, bird.stun - dt)
+        // Integrate sideways travel so rotating the phone never resets a turn.
+        const pace = touchWidth ? touchPace(bird, touchWidth, touchHeight) : 1
+        bird.travel += moving * pace
+      }
       this.time -= dt
       if (this.time <= 0) this.finishFlight()
       return
@@ -99,7 +119,8 @@ export class Hunt {
     this.shots++
     this.ammo--
     const index = this.birds.indexOf(target)
-    let points = 0,
+    let bonus = 0,
+      points = 0,
       caught = false,
       fetch = false
     if (index < 0) {
@@ -107,37 +128,58 @@ export class Hunt {
     } else {
       this.hits++
       this.longest = Math.max(this.longest, ++this.streak)
+      if (this.streak % 5 === 0) bonus += STREAK
       caught = --target.remaining === 0
-      fetch = caught && target.big
+      if (!caught) target.stun = 0.2
       if (caught) {
         this.birds.splice(index, 1)
         this.marks[target.index] = 'caught'
         this.tally++
         this.catches++
         points = 100 + (this.round - 1) * 25
+        if (target.big) points += BIG_BONUS
+        if (!this.birds.length) bonus += this.ammo * SPARE
+        const clean = !this.birds.length && this.ammo === 3 - this.flockSize
+        fetch = target.big || (this.bonusFetch && clean && !this.lastFetch)
         if (fetch) {
-          points += BIG_BONUS
+          if (!target.big) this.bonusFetch = false
+          this.lastFetch = { big: target.big, points }
           this.retrieval = { bird: target, elapsed: 0 }
         }
-        this.score += points
       }
+      this.score += points + bonus
     }
     if (!this.ammo || !this.birds.length) this.finishFlight()
-    return { hit: index >= 0, points, caught, fetch }
+    return { hit: index >= 0, points, caught, fetch, bonus }
   }
 }
 
-// Normalized swoops keep the same bird under the pointer after a resize.
+function birdSize(w, h, scale) {
+  return Math.min(Math.max(60, Math.min(w * 0.165, h * 0.144)) * scale, h * 0.26)
+}
+
+// Match a normal hawk's center crossing to about 360 ms at base speed.
+// Big hawks keep their extra margin. Never speed up a small viewport.
+function touchPace(bird, w, h) {
+  const size = birdSize(w, h, bird.big ? 1 : bird.scale)
+  return Math.min(1, (size * 0.47 + 12) / ((w * 0.48 - size * 0.5) * Math.sin(0.18 * 1.44)))
+}
+
 export function flight(bird, w, h) {
   const { age, phase, side, scale, speed, escape } = bird
-  const size = Math.min(Math.max(60, Math.min(w * 0.165, h * 0.144)) * scale, h * 0.26)
-  const sweep = age * speed * 1.44 + 0.42 + 0.23 * Math.sin(phase)
+  const size = birdSize(w, h, scale)
+  const t = (bird.travel ?? age) * speed
+  const dart = bird.style === 'dart'
+  const bank = bird.style === 'bank'
+  const sweep = t * 1.44 + 0.42 + 0.23 * Math.sin(phase) +
+    (dart ? 0.23 * Math.sin(t * 3.6) : bank ? 0.18 * Math.sin(t * 2.8) : 0)
   const direction = Math.sin(sweep) >= 0 ? side : -side
   const x = w / 2 - side * (w * 0.48 - size * 0.5) * Math.cos(sweep)
-  const top = Math.max(60, h * 0.12) + size * 0.52
+  const top = Math.max(w <= h ? 104 : 60, h * 0.12) + size * 0.52
   const bottom = h * 0.69 - size * 0.5
-  const wave = Math.sin(age * speed * 2.44 + phase) * 0.19 + Math.sin(sweep * 3) * 0.068
-  const y = top + (bottom - top) * ((bird.high ? 0.26 : 0.74) + wave) - escape * h
+  const wave = Math.sin(age * speed * 2.44 + phase) * (dart ? 0.09 : 0.19) + Math.sin(sweep * 3) * 0.068
+  const bend = bank ? (1 - Math.cos(t * 2.1)) * 0.19 : 0
+  const y = top + (bottom - top) * ((bird.high ? 0.26 + bend : 0.74 - bend) + wave) - escape * h
   return { x, y, size, direction, flap: age * 11 + phase + escape * 16 }
 }
 

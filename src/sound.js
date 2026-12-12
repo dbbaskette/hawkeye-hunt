@@ -56,11 +56,13 @@ export function fire(hit, bonus, streak) {
   note(pitch * 1.5, pitch * 1.5, 0.12, 0.19, 0.06, 'square')
   if (bonus) melody([523, 659, 784, 1047, 1319, 1568])
   // A quick two-part yip from the sidelines.
-  if (streak === 1 || bonus) {
-    for (const t of [0.2, 0.335]) {
-      note(195, 475, t, 0.07, 0.075, 'sawtooth')
-      note(475, 120, t + 0.04, 0.13, 0.07, 'sawtooth')
-      note(700, 0, t, 0.125, 0.15, 'noise')
-    }
+  if (streak === 1 || bonus) doubleBark(0.2)
+}
+
+export function doubleBark(delay = 0) {
+  for (const t of [delay, delay + 0.15]) {
+    note(195, 475, t, 0.07, 0.075, 'sawtooth')
+    note(475, 120, t + 0.04, 0.13, 0.07, 'sawtooth')
+    note(700, 1, t, 0.125, 0.15, 'noise')
   }
 }

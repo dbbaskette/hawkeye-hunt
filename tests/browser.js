@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
+import { Hunt, flight } from '../src/game.js'
 import { chromium } from 'playwright'
 
 await mkdir('test-results', { recursive: true })
@@ -56,7 +57,10 @@ try {
   })
   const step = (n, locate = false) => page.evaluate(([n, locate]) => window.step(n, locate), [n, locate])
   const tap = (id) => page.locator('#' + id).tap({ force: true })
-  const screen = (name) => page.screenshot({ path: 'test-results/' + name + '.png' })
+  const screen = (name) => page.screenshot({
+    path: 'test-results/' + name + '.png',
+    animations: 'disabled',
+  })
   const url = pathToFileURL('dist/Hawkeye-Hunt.html').href
   await page.goto(url)
   await page.waitForSelector('.ready', { state: 'attached', timeout: 8000 })
@@ -89,9 +93,11 @@ try {
       { polling: 100, timeout: 5000 },
     )
   await waitForTrack()
+  await tap('pause')
   await tap('music')
   assert.ok(await page.locator('#track').evaluate((audio) => audio.paused))
   await tap('music')
+  await tap('confirm')
   await waitForTrack()
   await step(16)
   await screen('first')
@@ -120,6 +126,8 @@ try {
       await waitForTrack()
       assert.ok(await page.isVisible('#game.fetching'))
       await step(11)
+      assert.ok(await page.isVisible('#reward'))
+      assert.equal(await page.textContent('#catchScore'), '+350')
       await screen('carrying')
       await page.setViewportSize({ width: 844, height: 390 })
       await step(1)
@@ -131,7 +139,7 @@ try {
   }
   assert.ok(sawBig)
   assert.match(await page.textContent('#callout'), /PERFECT/)
-  assert.equal(await page.textContent('#points'), '002250')
+  assert.equal(await page.textContent('#points'), '002925')
   await step(36)
   assert.equal(await page.textContent('#round'), 'R2')
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
@@ -153,7 +161,10 @@ try {
   await tap('back')
   await page.reload()
   await page.waitForSelector('.ready', { state: 'attached', timeout: 8000 })
-  assert.equal(await page.textContent('#best'), '002250')
+  assert.equal(await page.textContent('#best'), '000000')
+  await tap('flock')
+  assert.equal(await page.textContent('#best'), '002925')
+  await tap('flock')
   await page.setViewportSize({ width: 1366, height: 768 })
   await step(2)
   await screen('desktop')
@@ -166,6 +177,36 @@ try {
   await step(64)
   await screen('escape')
   assert.equal(await page.locator('#marks .missed').count(), 2)
+  // Reproduce a mixed outcome in pairs. Only the missed bird should get an X.
+  await tap('pause')
+  await tap('back')
+  await page.evaluate(() => { Math.random = () => 0.15 })
+  await page.click('#start', { force: true })
+  const hunt = new Hunt(() => 0.15)
+  async function progress(n) {
+    for (let i = 0; i < n; i++) hunt.advance(0.1, 1366, 768)
+    await step(n)
+  }
+  async function catchAt(i) {
+    const bird = hunt.birds[i]
+    const pos = flight(bird, 1366, 768)
+    await page.mouse.click(pos.x, pos.y)
+    hunt.shoot(bird)
+  }
+  await progress(17)
+  await catchAt(0)
+  await catchAt(0)
+  await progress(11)
+  await page.mouse.click(12, 680)
+  await catchAt(1)
+  await catchAt(1)
+  await progress(21)
+  assert.ok(await page.isVisible('#reward'))
+  assert.ok(await page.isHidden('#callout'))
+  assert.equal(await page.locator('#marks .missed').count(), 1)
+  assert.equal(await page.textContent('#goal'), '3 TO PASS')
+  assert.equal(await page.locator('#effects div').count(), 0)
+  await screen('mixed')
   assert.deepEqual(requests, [])
   assert.deepEqual(errors, [])
   console.log(
