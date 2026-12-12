@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0c99ed" />
     <title>Hawkeye Hunt</title>
     <link rel="icon" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-B1ra-Do4.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Bz_b-8Sl.css">
+    <script type="module" crossorigin src="./assets/index-BlItPHWC.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DCTkqewq.css">
   </head>
   <body>
     <main id="game" data-mode="menu">
@@ -29,8 +29,13 @@
           </svg>
           <span>BEST</span><b id="best">000000</b>
         </div>
-        <div class="plate score" hidden><span id="round">R1</span><b id="points">000000</b></div>
-        <div id="ammo" class="plate" hidden><i></i><i></i><i></i></div>
+        <div class="plate score" hidden><span id="round">R1</span><b id="points">000000</b>
+          <div id="ammo" hidden><i></i><i></i><i></i></div>
+        </div>
+        <div id="tally" class="plate" hidden>
+          <div id="marks"></div>
+          <div id="goal"></div>
+        </div>
         <nav>
           <button
             class="plate icon"
@@ -87,16 +92,17 @@
         </div>
       </section>
       <div id="callout" hidden aria-live="polite"></div>
-      <div id="tally" class="plate" hidden>
-        <div id="marks"></div>
-        <div id="goal"></div>
+      <div id="big" hidden><span></span><i></i><i></i></div>
+      <div id="reward" hidden aria-live="polite">
+        <canvas id="goodBoy" aria-label="Good boy!"></canvas>
+        <div><span id="catchName"></span> <b id="catchScore"></b></div>
       </div>
-      <div id="big" class="plate" hidden></div>
       <div id="bark" hidden></div>
       <div id="reticle" hidden></div>
       <dialog id="modal">
         <div class="panel">
           <h2 id="heading"></h2>
+          <nav id="audioControls" aria-label="Audio settings" hidden></nav>
           <div id="instructions">
             <p>
               <strong>Three shots per flight.</strong> Tap or click the hawks before they escape. Pick
@@ -108,8 +114,9 @@
             </p>
             <p>
               <strong>Big hawks take two hits.</strong> Finish one for 250 extra points and Smokey will
-              fetch it!
+              fetch it! Each gold bar is one hit.
             </p>
+            <p>Clear a flight for <strong>25 per spare shot</strong>. Every five hits in a row earn 100.</p>
           </div>
           <div id="results" hidden>
             <div id="total"></div>
